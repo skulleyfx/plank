@@ -284,6 +284,14 @@ uint32_t plank_transport_native_endpoint_state(
         const PlankTransportNativeEndpoint *endpoint);
 
 /*
+ * Additive (no ABI version bump). Server endpoints only: *out = 0 until the
+ * peer is accepted, then 1 = legacy kymux ALPN, 2 = plank-native/2 ALPN.
+ * Valid once the endpoint is READY (or SETUP_READY).
+ */
+int32_t plank_transport_native_endpoint_peer_protocol(
+        const PlankTransportNativeEndpoint *endpoint, uint32_t *out);
+
+/*
  * A Client config with certificate_sha256 == NULL pauses in PEER_VALIDATION.
  * The caller must validate this DER leaf certificate against the
  * PLANK certificate profile, then explicitly approve it. No native

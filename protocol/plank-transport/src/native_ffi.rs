@@ -21,7 +21,7 @@ use std::collections::VecDeque;
 use std::ffi::c_char;
 use std::path::Path;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -116,6 +116,17 @@ struct NativeStatus {
     error: String,
 }
 
+const PEER_PROTOCOL_UNKNOWN: u32 = 0;
+const PEER_PROTOCOL_KYMUX_LEGACY: u32 = 1;
+const PEER_PROTOCOL_PLANK_NATIVE_V2: u32 = 2;
+
+fn peer_protocol_code(ids: kynet::FecRepairIds) -> u32 {
+    match ids {
+        kynet::FecRepairIds::Legacy => PEER_PROTOCOL_KYMUX_LEGACY,
+        kynet::FecRepairIds::Rfc6330 => PEER_PROTOCOL_PLANK_NATIVE_V2,
+    }
+}
+
 struct NativeShared {
     #[cfg(feature = "sender-timing")]
     sender_trace: sender_trace::Trace,
@@ -124,6 +135,8 @@ struct NativeShared {
     stop: AtomicBool,
     stop_notify: tokio::sync::Notify,
     peer_certificate: Mutex<Vec<u8>>,
+    /// 0 unknown, 1 legacy `kymux` ALPN, 2 `plank-native/2` ALPN.
+    peer_protocol: AtomicU32,
     peer_certificate_approval_required: bool,
     peer_certificate_approved: AtomicBool,
     peer_certificate_approved_notify: tokio::sync::Notify,
@@ -160,6 +173,7 @@ impl NativeShared {
             stop: AtomicBool::new(false),
             stop_notify: tokio::sync::Notify::new(),
             peer_certificate: Mutex::new(Vec::new()),
+            peer_protocol: AtomicU32::new(PEER_PROTOCOL_UNKNOWN),
             peer_certificate_approval_required,
             peer_certificate_approved: AtomicBool::new(false),
             peer_certificate_approved_notify: tokio::sync::Notify::new(),
@@ -726,6 +740,10 @@ fn active_lane_result(result: Result<()>, lane: &str) -> Result<()> {
 
 async fn hold_server(shared: Arc<NativeShared>, protocols: NativeServerProtocols) -> Result<()> {
     let stats_provider = protocols.connection().stats_provider();
+    shared.peer_protocol.store(
+        peer_protocol_code(protocols.peer_fec_repair_ids),
+        Ordering::Release,
+    );
     let (connection, video, audio, input, data) = protocols.into_parts();
     let mut video = Box::pin(send_video(shared.clone(), video));
     let mut audio = Box::pin(send_audio(shared.clone(), audio));
@@ -790,6 +808,10 @@ async fn hold_setup_server(
     options: super::RuntimeOptions,
 ) -> Result<()> {
     let stats_provider = setup.connection().stats_provider();
+    shared.peer_protocol.store(
+        peer_protocol_code(setup.peer_fec_repair_ids),
+        Ordering::Release,
+    );
     let (connection, data) = setup.into_parts();
     let mut data_send = Box::pin(send_data(shared.clone(), data.send));
     let mut data_receive = Box::pin(receive_data(shared.clone(), data.recv));
@@ -1094,6 +1116,25 @@ mod completion_tests {
     use super::*;
 
     #[test]
+    fn peer_protocol_defaults_unknown_and_maps_fec_ids() {
+        let shared = NativeShared::new(false, false, 150_000_000);
+        assert_eq!(shared.peer_protocol.load(Ordering::Acquire), 0);
+        assert_eq!(peer_protocol_code(kynet::FecRepairIds::Legacy), 1);
+        assert_eq!(peer_protocol_code(kynet::FecRepairIds::Rfc6330), 2);
+    }
+
+    #[test]
+    fn peer_protocol_ffi_rejects_null_arguments() {
+        let mut out = 7_u32;
+        unsafe {
+            assert_eq!(
+                plank_transport_native_endpoint_peer_protocol(ptr::null(), &mut out),
+                PLANK_TRANSPORT_ERROR_INVALID_ARGUMENT
+            );
+        }
+    }
+
+    #[test]
     fn orderly_peer_close_fails_all_live_phases() {
         for phase in [
             EndpointState::PeerValidation,
@@ -1352,6 +1393,28 @@ pub unsafe extern "C" fn plank_transport_native_endpoint_state(
     } else {
         unsafe { (*endpoint).shared.state() as u32 }
     }
+}
+
+/// Protocol the peer negotiated, recorded when the server endpoint accepts it.
+/// Writes 0 (not yet known), 1 (legacy `kymux` ALPN) or 2 (`plank-native/2`).
+///
+/// # Safety
+/// `endpoint` must be null or a live endpoint; `out` must be null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn plank_transport_native_endpoint_peer_protocol(
+    endpoint: *const PlankTransportNativeEndpoint,
+    out: *mut u32,
+) -> i32 {
+    catch_result(|| {
+        let Some(endpoint) = (unsafe { endpoint.as_ref() }) else {
+            return PLANK_TRANSPORT_ERROR_INVALID_ARGUMENT;
+        };
+        if out.is_null() {
+            return PLANK_TRANSPORT_ERROR_INVALID_ARGUMENT;
+        }
+        unsafe { *out = endpoint.shared.peer_protocol.load(Ordering::Acquire) };
+        PLANK_TRANSPORT_OK
+    })
 }
 
 /// # Safety

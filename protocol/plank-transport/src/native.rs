@@ -36,6 +36,9 @@ pub struct NativeOptions {
 
 pub struct NativeServerProtocols {
     connection: Connection,
+    /// Repair-symbol numbering of the peer, read from the QUIC handshake
+    /// (`kymux` ALPN = Legacy, `plank-native/2` = Rfc6330).
+    pub peer_fec_repair_ids: kynet::FecRepairIds,
     pub video: VideoServerProtocol,
     pub audio: AudioServerProtocol,
     pub input: InputProtocol,
@@ -53,6 +56,7 @@ pub struct NativeClientProtocols {
 
 pub struct NativeSetupServerProtocols {
     connection: Connection,
+    pub peer_fec_repair_ids: kynet::FecRepairIds,
     pub data: DataProtocol,
 }
 
@@ -252,6 +256,7 @@ pub async fn accept_server(
         .await
         .context("timed out waiting for native KyProto connection")??
         .ok_or_else(|| anyhow!("native KyProto listener closed"))?;
+    let peer_fec_repair_ids = raw_connection.fec_repair_ids();
     let unauthenticated = tokio::time::timeout(
         options.handshake_timeout,
         Connection::accept_with_auth(raw_connection),
@@ -298,6 +303,7 @@ pub async fn accept_server(
 
     Ok(NativeServerProtocols {
         connection,
+        peer_fec_repair_ids,
         video,
         audio,
         input,
@@ -353,6 +359,7 @@ pub async fn accept_setup_server(
         .await
         .context("timed out waiting for setup KyProto connection")??
         .ok_or_else(|| anyhow!("setup KyProto listener closed"))?;
+    let peer_fec_repair_ids = raw_connection.fec_repair_ids();
     let unauthenticated = tokio::time::timeout(
         options.handshake_timeout,
         Connection::accept_with_auth(raw_connection),
@@ -376,7 +383,11 @@ pub async fn accept_setup_server(
     let data = tokio::time::timeout(options.handshake_timeout, data_endpoint.ready())
         .await
         .context("timed out starting setup data endpoint")??;
-    Ok(NativeSetupServerProtocols { connection, data })
+    Ok(NativeSetupServerProtocols {
+        connection,
+        peer_fec_repair_ids,
+        data,
+    })
 }
 
 pub async fn connect_setup_client(
@@ -593,6 +604,7 @@ mod tests {
             audio: mut server_audio,
             input: mut server_input,
             data: mut server_data,
+            ..
         } = server_protocols.expect("native KyProto server handshake failed");
         let NativeClientProtocols {
             connection: client_connection,
@@ -899,6 +911,7 @@ mod tests {
             audio: _,
             input: _,
             data: _,
+            ..
         } = server_protocols.expect("loss-test server handshake failed");
         let NativeClientProtocols {
             connection: client_connection,
