@@ -101,7 +101,10 @@ fn client_config(
         .with_no_client_auth()
 }
 
-async fn start_server(cert: &TestCert) -> (kynet::common::CommonServer, SocketAddr) {
+async fn start_server(
+    cert: &TestCert,
+    provider: Arc<CryptoProvider>,
+) -> (kynet::common::CommonServer, SocketAddr) {
     let chain = kynet::cert::load_cert_from_pem_file(Path::new(&cert.cert)).await.unwrap();
     let key = kynet::cert::load_private_key_from_pem_file(Path::new(&cert.key)).await.unwrap();
     let probe = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -115,12 +118,28 @@ async fn start_server(cert: &TestCert) -> (kynet::common::CommonServer, SocketAd
         datagram_pacer: None,
     };
     let server =
-        kynet::common::CommonServer::start_on_addr(addr, vec![chain], key, &options).unwrap();
+        kynet::common::CommonServer::start_on_addr_with_provider(
+            addr,
+            vec![chain],
+            key,
+            &options,
+            provider,
+        )
+        .unwrap();
     (server, addr)
 }
 
 async fn handshake(cert: &TestCert, provider: Arc<CryptoProvider>, mtu: u16) {
-    let (server, addr) = start_server(cert).await;
+    handshake_with_server(cert, provider, Arc::new(rlc::default_provider()), mtu).await;
+}
+
+async fn handshake_with_server(
+    cert: &TestCert,
+    provider: Arc<CryptoProvider>,
+    server_provider: Arc<CryptoProvider>,
+    mtu: u16,
+) {
+    let (server, addr) = start_server(cert, server_provider).await;
     let tls = client_config(provider, cert.der_sha256.clone());
     let options = kynet::quinn::QuinnClientOptions {
         max_idle_timeout: Some(Duration::from_secs(10)),
@@ -176,11 +195,23 @@ async fn negotiate(
     cert: &TestCert,
     client_provider: Arc<CryptoProvider>,
 ) -> (rustls::NamedGroup, usize) {
+    let (group, hello, _) = negotiate_with(cert, client_provider, Arc::new(rlc::default_provider())).await;
+    (group, hello)
+}
+
+/// Returns the group, the first ClientHello size and how many non-empty
+/// flights the client sent (2 normally, 3 when the server sent a
+/// HelloRetryRequest).
+async fn negotiate_with(
+    cert: &TestCert,
+    client_provider: Arc<CryptoProvider>,
+    server_provider: Arc<CryptoProvider>,
+) -> (rustls::NamedGroup, usize, usize) {
     use rustls::quic::{ClientConnection, ServerConnection, Version};
 
     let chain = vec![kynet::cert::load_cert_from_pem_file(&cert.cert).await.unwrap()];
     let key = kynet::cert::load_private_key_from_pem_file(&cert.key).await.unwrap();
-    let mut server_config = rustls::ServerConfig::builder_with_provider(Arc::new(rlc::default_provider()))
+    let mut server_config = rustls::ServerConfig::builder_with_provider(server_provider)
     .with_safe_default_protocol_versions()
     .unwrap()
     .with_no_client_auth()
@@ -201,6 +232,7 @@ async fn negotiate(
         ServerConnection::new(Arc::new(server_config), Version::V1, vec![0u8; 16]).unwrap();
 
     let mut client_hello_len = 0;
+    let mut client_flights = 0;
     for round in 0..16 {
         let mut c2s = Vec::new();
         client.write_hs(&mut c2s);
@@ -208,6 +240,7 @@ async fn negotiate(
             client_hello_len = c2s.len();
         }
         if !c2s.is_empty() {
+            client_flights += 1;
             server.read_hs(&c2s).unwrap();
         }
         let mut s2c = Vec::new();
@@ -223,7 +256,7 @@ async fn negotiate(
     assert!(!server.is_handshaking(), "server handshake did not finish");
     let group = client.negotiated_key_exchange_group().expect("no negotiated group").name();
     assert_eq!(server.negotiated_key_exchange_group().unwrap().name(), group);
-    (group, client_hello_len)
+    (group, client_hello_len, client_flights)
 }
 
 #[tokio::test]
@@ -258,4 +291,43 @@ fn default_provider_prefers_hybrid_then_classical_groups() {
             rustls::NamedGroup::secp384r1,
         ]
     );
+}
+
+fn old_ring_host_groups() -> Arc<CryptoProvider> {
+    provider_with_groups(vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1])
+}
+
+#[tokio::test]
+async fn new_client_falls_back_to_x25519_against_old_host() {
+    let cert = TestCert::new("old-host-neg");
+    let (group, _, flights) = negotiate_with(
+        &cert,
+        Arc::new(rlc::default_provider()),
+        old_ring_host_groups(),
+    )
+    .await;
+    assert_eq!(group, rustls::NamedGroup::X25519);
+    // rustls also sends an X25519 key share next to the hybrid one, so an old
+    // host needs no HelloRetryRequest (a retry would add a third client flight:
+    // ClientHello, ClientHello2, Finished).
+    assert_eq!(flights, 2, "unexpected HelloRetryRequest round");
+    let (_, _, flights) = negotiate_with(
+        &cert,
+        Arc::new(rlc::default_provider()),
+        Arc::new(rlc::default_provider()),
+    )
+    .await;
+    assert_eq!(flights, 2, "new host must not need a HelloRetryRequest");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quic_handshake_completes_against_old_host_at_1344() {
+    let cert = TestCert::new("old-host-1344");
+    handshake_with_server(&cert, Arc::new(rlc::default_provider()), old_ring_host_groups(), 1344).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quic_handshake_completes_against_old_host_at_1200() {
+    let cert = TestCert::new("old-host-1200");
+    handshake_with_server(&cert, Arc::new(rlc::default_provider()), old_ring_host_groups(), 1200).await;
 }

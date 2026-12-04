@@ -364,6 +364,7 @@ dependencies = [
  "rustls-pemfile",
  "rustls-platform-verifier",
  "socket2",
+ "subtle",
  "thiserror",
  "tokio",
  "wasm-bindgen",
