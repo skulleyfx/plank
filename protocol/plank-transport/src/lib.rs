@@ -18,6 +18,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 pub mod native;
 pub mod native_ffi;
 pub mod rate_control;
+#[cfg(test)]
+mod pq_kx_tests;
 
 pub const PROTOCOL_MAGIC: [u8; 4] = *b"DSM1";
 pub const PROTOCOL_VERSION: u16 = 8;

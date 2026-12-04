@@ -111,9 +111,19 @@ impl NativeServerProtocols {
 }
 
 #[derive(Debug)]
-struct RecordingCertificateVerifier {
+pub(crate) struct RecordingCertificateVerifier {
     expected_sha256: Option<Vec<u8>>,
     peer_certificate_der: Arc<Mutex<Option<Vec<u8>>>>,
+}
+
+#[cfg(test)]
+impl RecordingCertificateVerifier {
+    pub(crate) fn new(
+        expected_sha256: Option<Vec<u8>>,
+        peer_certificate_der: Arc<Mutex<Option<Vec<u8>>>>,
+    ) -> Self {
+        Self { expected_sha256, peer_certificate_der }
+    }
 }
 
 impl rustls::client::danger::ServerCertVerifier for RecordingCertificateVerifier {
@@ -127,7 +137,7 @@ impl rustls::client::danger::ServerCertVerifier for RecordingCertificateVerifier
     ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
         let der = end_entity.as_ref();
         if let Some(expected) = &self.expected_sha256 {
-            let actual = ring::digest::digest(&ring::digest::SHA256, der);
+            let actual = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
             if actual.as_ref().ct_eq(expected).unwrap_u8() != 1 {
                 return Err(rustls::Error::General(
                     "PLANK certificate fingerprint mismatch".to_owned(),
@@ -148,7 +158,7 @@ impl rustls::client::danger::ServerCertVerifier for RecordingCertificateVerifier
             message,
             cert,
             dss,
-            &rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            &rustls::crypto::aws_lc_rs::default_provider().signature_verification_algorithms,
         )
     }
 
@@ -162,12 +172,12 @@ impl rustls::client::danger::ServerCertVerifier for RecordingCertificateVerifier
             message,
             cert,
             dss,
-            &rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            &rustls::crypto::aws_lc_rs::default_provider().signature_verification_algorithms,
         )
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        rustls::crypto::ring::default_provider()
+        rustls::crypto::aws_lc_rs::default_provider()
             .signature_verification_algorithms
             .supported_schemes()
     }
@@ -221,8 +231,14 @@ async fn connect_raw_client(
         expected_sha256,
         peer_certificate_der: peer_certificate_der.clone(),
     };
-    let tls_config = rustls::ClientConfig::builder()
-        .dangerous()
+    // Explicit aws-lc-rs provider: its default key-exchange order offers
+    // X25519MLKEM768 first, then X25519, P-256 and P-384.
+    let tls_config = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .context("TLS protocol versions")?
+    .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
     let client_options = kynet::quinn::QuinnClientOptions {
