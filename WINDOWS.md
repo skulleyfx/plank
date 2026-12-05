@@ -44,8 +44,8 @@ changes are meant to go back to `plank-client` so every platform uses one client
   Evercast. It needs the free NDI runtime (NDI Tools) installed on the host and is off by
   default: `ndi_output` in `host.conf`.
 
-Current release: host v1.0.103.64, client v1.0.103.90. Signed MSIs are on the
-[plank-client releases](https://github.com/skulleyfx/plank-client/releases) page. The `host.conf` options are
+Current release: host v1.0.103.64, client v1.0.103.90. Signed MSIs: [host](https://github.com/skulleyfx/plank-host-windows/releases),
+[client](https://github.com/skulleyfx/plank-client/releases). The `host.conf` options are
 documented in `docs/configuration.md` in
 [plank-host-windows](https://github.com/skulleyfx/plank-host-windows).
 

@@ -79,8 +79,8 @@ In testing now, not yet released:
 | FEC library for mixed host versions | [skulleyfx/plank-kymux](https://github.com/skulleyfx/plank-kymux) | `skulleyfx/dual-fec` |
 | Access broker with Active Directory | [skulleyfx/fernweh](https://github.com/skulleyfx/fernweh) | `skulleyfx/broker-admin` |
 
-Signed Windows installers are on the
-[plank-client releases](https://github.com/skulleyfx/plank-client/releases) page. The
+Signed Windows installers: [host](https://github.com/skulleyfx/plank-host-windows/releases) and
+[client](https://github.com/skulleyfx/plank-client/releases) releases. The
 signatures come from our internal certificate authority, so on a machine outside our
 domain Windows shows them as signed by an untrusted publisher.
 
