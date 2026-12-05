@@ -11,7 +11,7 @@ names, keys) live in configuration, never in the code.
 | --- | --- | --- |
 | [PLANK](https://github.com/instinctual/plank) | The original: Linux and Mac hosts, the client, the QUIC transport and the `kymux` FEC library. | The transport, the client, the Linux and Mac hosts as released. |
 | [Fernweh](https://github.com/best-day-ever/fernweh) | A source fork of PLANK with its own Windows client, collaboration features and an optional access broker for FreeIPA. | The broker. |
-| This fork | A Windows host, Windows client support, a Mac client patch set, and an Active Directory broker. | Everything below. |
+| This fork | A Windows host, Windows client support, Mac and Linux client changes, and an Active Directory broker with an admin page. | Everything below. |
 
 ## Why we forked PLANK
 
@@ -64,7 +64,7 @@ Released in host v1.0.103.67 and client v1.0.103.94:
   as fallback) on the stream transport.
 - A client watchdog: a stalled stream shows "Connection lost, reconnecting" and gives up
   after a few minutes instead of sitting on a frozen frame.
-- Broker sign-in and workstation tiles in the Windows client, with your own name, logo and
+- Broker sign-in and workstation tiles in the Windows, Mac and Linux clients, with your own name, logo and
   colours from `client.conf`.
 
 In testing now, not yet released:
@@ -79,7 +79,7 @@ In testing now, not yet released:
 | Overview, build scripts, this file | [skulleyfx/plank](https://github.com/skulleyfx/plank) | `windows` |
 | Windows host | [skulleyfx/plank-host-windows](https://github.com/skulleyfx/plank-host-windows) | `main` |
 | Windows client | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `windows` |
-| Mac client changes | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `mac` |
+| Mac and Linux client | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `mainline` |
 | Transport for mixed host versions | [skulleyfx/plank](https://github.com/skulleyfx/plank) | `windows-client-dual-fec` |
 | FEC library for mixed host versions | [skulleyfx/plank-kymux](https://github.com/skulleyfx/plank-kymux) | `skulleyfx/dual-fec` |
 | Access broker with Active Directory | [skulleyfx/fernweh](https://github.com/skulleyfx/fernweh) | `skulleyfx/broker-admin` |

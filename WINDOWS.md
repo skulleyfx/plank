@@ -7,7 +7,7 @@ by SkulleyFX, on top of instinctual/plank.
 | --- | --- | --- |
 | `apps/host/windows` | [skulleyfx/plank-host-windows](https://github.com/skulleyfx/plank-host-windows) | `main` |
 | `apps/client` | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `windows` |
-| Mac client changes | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `mac` |
+| Mac and Linux client | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `mainline` (older 1.4.18 Mac patches: `mac`) |
 | Access broker (Active Directory) | [skulleyfx/fernweh](https://github.com/skulleyfx/fernweh) | `skulleyfx/broker-admin` |
 
 The other submodules still point at the instinctual repositories. See [FORK.md](FORK.md)
@@ -148,9 +148,11 @@ inside a `File`; advertised shortcuts produce a blank icon, so use plain shortcu
 a real `.ico`; and the host's data directory must survive uninstall, because it holds
 the certificate and host ID that keep clients paired.
 
-## Mac client
+## Mac and Linux client
 
-Branch `mac` of plank-client is the PLANK mainline Mac client (1.4.18) with these changes:
+Branch `mainline` of plank-client is the PLANK mainline client (1.4.27, macOS and Ubuntu)
+with the broker sign-in and workstation tiles described below, plus these changes
+(branch `mac` keeps the same changes on 1.4.18):
 
 - **Command as Ctrl:** on Windows and Linux hosts the Command key is sent as Ctrl, so
   Cmd-C, Cmd-V, Cmd-Z and the rest work as Mac users expect. Mac hosts keep Command.
@@ -159,8 +161,10 @@ Branch `mac` of plank-client is the PLANK mainline Mac client (1.4.18) with thes
   side button can be right, middle or left click or nothing.
 - **Crash fix:** focus changes that arrive after a session has finished are ignored.
 
-There is no Mac binary release yet: build it from source with the mainline Mac build
-scripts. The packages are not notarized.
+Packages for Apple Silicon, Intel Macs and Ubuntu 26.04 are in the
+[mainline-1.4.27-r2 release](https://github.com/skulleyfx/plank-client/releases/tag/mainline-1.4.27-r2).
+The Mac packages are signed with our own identity, not notarized: right-click the .pkg
+and choose Open the first time.
 
 ## Access broker
 
@@ -169,7 +173,7 @@ Workstations do not need their own public address. The optional broker
 port to the one workstation they asked for. It is the Fernweh broker with an Active
 Directory backend added; see [FORK.md](FORK.md) and `docs/fernweh/broker.md` there.
 
-The Windows client (from v1.0.103.94) can use it. Add a `[broker]` section to
+The Windows client (from v1.0.103.94) and the Mac and Linux client (1.4.27-r2) can use it. Add a `[broker]` section to
 `client.conf` with the broker's address and certificate pins, and the client shows a
 sign-in, then the workstations that person may use as tiles. A remembered sign-in is
 tied to the PC's TPM. The name, logo and colours of those screens come from an optional
