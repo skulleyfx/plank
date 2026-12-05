@@ -7,8 +7,11 @@ by SkulleyFX, on top of instinctual/plank.
 | --- | --- | --- |
 | `apps/host/windows` | [skulleyfx/plank-host-windows](https://github.com/skulleyfx/plank-host-windows) | `main` |
 | `apps/client` | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `windows` |
+| Mac client changes | [skulleyfx/plank-client](https://github.com/skulleyfx/plank-client) | `mac` |
+| Access broker (Active Directory) | [skulleyfx/fernweh](https://github.com/skulleyfx/fernweh) | `skulleyfx/broker-admin` |
 
-The other submodules still point at the instinctual repositories.
+The other submodules still point at the instinctual repositories. See [FORK.md](FORK.md)
+for what this fork changes and why it exists.
 
 The Windows host started from `plank-host-linux`. The Windows sign-in, service and
 display code is different enough to live in its own repository. The Windows client
@@ -33,11 +36,16 @@ changes are meant to go back to `plank-client` so every platform uses one client
 - **Shared screen:** a second person can watch a host someone is using, view-only by
   default (up to 4 viewers). A viewer can ask for control and the owner allows or denies
   it. Off by default: `shared_screen` in `host.conf`.
+- **Windows pen to Windows hosts:** a Wacom pen on a Windows client drives a Windows host
+  as a real pen (synthetic pointer API): pressure, tilt, eraser, hover, and side buttons as
+  right or middle click. Windows' own pen feedback (the dot, ripples and press-and-hold
+  circle) is turned off for the console user while a stream runs and restored afterwards.
 - **NDI output:** publishes a workstation screen as an NDI source, for example to feed
   Evercast. It needs the free NDI runtime (NDI Tools) installed on the host and is off by
   default: `ndi_output` in `host.conf`.
 
-Current release: host 1.0.103.51, client 1.0.103.62. The `host.conf` options are
+Current release: host 1.0.103.64, client 1.0.103.90. Signed MSIs are on the
+[plank-client releases](https://github.com/skulleyfx/plank-client/releases) page. The `host.conf` options are
 documented in `docs/configuration.md` in
 [plank-host-windows](https://github.com/skulleyfx/plank-host-windows).
 
@@ -55,6 +63,15 @@ documented in `docs/configuration.md` in
   login window): it offers the `plank-native/2` protocol and reads that host's
   RFC 6330 FEC repair numbering. Our own hosts still use `kymux`. The build pins
   plank `windows-client-dual-fec` (kymux `skulleyfx/dual-fec`, 314be69).
+- **Pen side buttons:** each side button can be right click, middle click, left click or
+  nothing (Settings). A side button held as left click is always released.
+- **Pen cursor:** on Windows and Mac hosts the client draws the host's cursor shape at the
+  pen's own position, so the cursor never lags behind the pen. Tilt and eraser come from
+  WinTab alongside pressure. Tablet PC tap and press-and-hold circles are off over PLANK
+  windows.
+- **Sound in sync:** audio follows the video clock and drains any playback backlog, so
+  sound no longer drifts behind the picture in long sessions.
+- **Bitrate:** every encoding profile defaults to 35 Mbps.
 - **Two-screen safety:** if a two-screen session never shows a picture (the host
   refuses two screens, or the second window or decoder fails), the client turns two
   screens off for that bookmark, so the next connection uses one screen.
@@ -131,10 +148,33 @@ inside a `File`; advertised shortcuts produce a blank icon, so use plain shortcu
 a real `.ico`; and the host's data directory must survive uninstall, because it holds
 the certificate and host ID that keep clients paired.
 
+## Mac client
+
+Branch `mac` of plank-client is the PLANK mainline Mac client (1.4.18) with these changes:
+
+- **Command as Ctrl:** on Windows and Linux hosts the Command key is sent as Ctrl, so
+  Cmd-C, Cmd-V, Cmd-Z and the rest work as Mac users expect. Mac hosts keep Command.
+  On by default; a setting turns it off. Command and Control together give one Ctrl.
+- **Pen:** the pen cursor is drawn at the local pen for Windows and Mac hosts, and each
+  side button can be right, middle or left click or nothing.
+- **Crash fix:** focus changes that arrive after a session has finished are ignored.
+
+There is no Mac binary release yet: build it from source with the mainline Mac build
+scripts. The packages are not notarized.
+
+## Access broker
+
+Workstations do not need their own public address. The optional broker
+(`skulleyfx/broker-admin` in skulleyfx/fernweh) signs people in and hands out a relay
+port to the one workstation they asked for. It is the Fernweh broker with an Active
+Directory backend added; see [FORK.md](FORK.md) and `docs/fernweh/broker.md` there.
+
 ## What is not done yet
 
-- **Single sign-on.** A session asks for DUO twice, once for PLANK and once for Windows.
-- **Support sessions.** Watching or assisting another user's session is designed, not built.
+- **Broker screens in this client.** The remote-access screens (sign-in, workstation
+  tiles) are not in the public `windows` branch yet; they are being made configurable first.
+- **Post-quantum key exchange.** Hybrid X25519MLKEM768 for the stream and the broker is
+  built and in testing.
 
 ## Roadmap
 
