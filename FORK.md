@@ -59,13 +59,18 @@ the one workstation a person may use. We forked it rather than use it as is beca
 - **Background refreshes do not hold sessions open.** The client's 30-second list refresh
   renews neither the sign-in idle clock nor any relay lease.
 
+Released in host v1.0.103.67 and client v1.0.103.94:
+- Hybrid post-quantum key exchange (X25519MLKEM768 through aws-lc-rs, with plain X25519
+  as fallback) on the stream transport.
+- A client watchdog: a stalled stream shows "Connection lost, reconnecting" and gives up
+  after a few minutes instead of sitting on a frozen frame.
+- Broker sign-in and workstation tiles in the Windows client, with your own name, logo and
+  colours from `client.conf`.
+
 In testing now, not yet released:
 - Relay leases that survive a broker restart, so a restart (for example by unattended
-  upgrades) no longer freezes every remote session. The client also gets a watchdog: a
-  stalled stream shows "Connection lost, reconnecting" and gives up after a few minutes
-  instead of sitting on a frozen frame.
-- Hybrid post-quantum key exchange (X25519MLKEM768 through aws-lc-rs, with plain X25519
-  as fallback) for the broker and the stream transport.
+  upgrades) no longer freezes every remote session.
+- Post-quantum key exchange for the broker's own TLS.
 
 ## Repositories and branches
 

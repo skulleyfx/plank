@@ -44,7 +44,7 @@ changes are meant to go back to `plank-client` so every platform uses one client
   Evercast. It needs the free NDI runtime (NDI Tools) installed on the host and is off by
   default: `ndi_output` in `host.conf`.
 
-Current release: host v1.0.103.64, client v1.0.103.90. Signed MSIs: [host](https://github.com/skulleyfx/plank-host-windows/releases),
+Current release: host v1.0.103.67, client v1.0.103.94. Signed MSIs: [host](https://github.com/skulleyfx/plank-host-windows/releases),
 [client](https://github.com/skulleyfx/plank-client/releases). The `host.conf` options are
 documented in `docs/configuration.md` in
 [plank-host-windows](https://github.com/skulleyfx/plank-host-windows).
@@ -169,12 +169,19 @@ Workstations do not need their own public address. The optional broker
 port to the one workstation they asked for. It is the Fernweh broker with an Active
 Directory backend added; see [FORK.md](FORK.md) and `docs/fernweh/broker.md` there.
 
+The Windows client (from v1.0.103.94) can use it. Add a `[broker]` section to
+`client.conf` with the broker's address and certificate pins, and the client shows a
+sign-in, then the workstations that person may use as tiles. A remembered sign-in is
+tied to the PC's TPM. The name, logo and colours of those screens come from an optional
+`[branding]` section (local .png or .svg logos; quote values that contain commas).
+Admins manage who may reach which workstation with the
+[plank-admin](https://github.com/skulleyfx/plank-admin) web page.
+
 ## What is not done yet
 
-- **Broker screens in this client.** The remote-access screens (sign-in, workstation
-  tiles) are not in the public `windows` branch yet; they are being made configurable first.
-- **Post-quantum key exchange.** Hybrid X25519MLKEM768 for the stream and the broker is
-  built and in testing.
+- **Post-quantum key exchange for the broker.** The stream transport already uses hybrid
+  X25519MLKEM768 (host v1.0.103.67, client v1.0.103.94); the broker's own TLS is in testing.
+- **Relay leases that survive a broker restart** are in testing.
 
 ## Roadmap
 
