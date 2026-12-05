@@ -711,6 +711,17 @@ mod tests {
         assert!(received_video.header.is_key);
         assert_eq!(received_video.header.pts, 90_000);
         assert_eq!(received_video.payload, video_payload);
+        // Both roles request a 4 MiB UDP receive buffer; the OS may grant a
+        // different size, which must be recorded rather than treated as an error.
+        for (role, connection) in [("client", &client_connection), ("server", &server_connection)] {
+            let buffer = connection
+                .connection_stats()
+                .await
+                .udp_receive_buffer
+                .unwrap_or_else(|| panic!("{role} did not record its UDP receive buffer"));
+            assert_eq!(buffer.requested_bytes, 4 * 1024 * 1024, "{role}");
+            assert!(buffer.reported_bytes > 0, "{role}");
+        }
         let video_protocol_stats = client_connection.protocol_stats();
         assert!(
             video_protocol_stats
