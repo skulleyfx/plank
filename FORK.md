@@ -53,7 +53,7 @@ the one workstation a person may use. We forked it rather than use it as is beca
   an account exists.
 - **Our second factor is already at the workstation.** The Windows host asks for Duo, so
   the broker does not ask for an OTP as well.
-- **We needed an admin view.** A local status socket shows who is signed in and connected
+- **We needed an admin view.** A web page ([plank-admin](https://github.com/skulleyfx/plank-admin)) lets admins tick who may reach which workstation (it edits the AD groups) and see who is online. A local status socket shows who is signed in and connected
   where. Optional pictures and hardware labels (for example "RTX 4090 / 128 GB") appear on
   each workstation's tile, along with the PLANK version it runs.
 - **Background refreshes do not hold sessions open.** The client's 30-second list refresh
@@ -78,6 +78,7 @@ In testing now, not yet released:
 | Transport for mixed host versions | [skulleyfx/plank](https://github.com/skulleyfx/plank) | `windows-client-dual-fec` |
 | FEC library for mixed host versions | [skulleyfx/plank-kymux](https://github.com/skulleyfx/plank-kymux) | `skulleyfx/dual-fec` |
 | Access broker with Active Directory | [skulleyfx/fernweh](https://github.com/skulleyfx/fernweh) | `skulleyfx/broker-admin` |
+| Admin web page for the broker | [skulleyfx/plank-admin](https://github.com/skulleyfx/plank-admin) | `main` |
 
 Signed Windows installers: [host](https://github.com/skulleyfx/plank-host-windows/releases) and
 [client](https://github.com/skulleyfx/plank-client/releases) releases. The
